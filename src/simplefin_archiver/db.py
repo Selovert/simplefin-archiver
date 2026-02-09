@@ -88,10 +88,16 @@ class SimpleFIN_DB:
             self.session.rollback()
             raise
 
-    def get_transactions(self) -> list[Transaction]:
+    def get_transactions(
+        self,
+        acct_id: Optional[str] = None,
+    ) -> list[Transaction]:
         stmt = select(Transaction).order_by(Transaction.transacted_at.desc())
-        results = self.session.scalars(stmt).all()
-        return results
+        txs = self.session.scalars(stmt).all()
+
+        if acct_id:
+            txs = [tx for tx in txs if tx.account_id == acct_id]
+        return txs
 
     def add_transaction(self, transaction: Transaction) -> Balance:
         merged_tx = self.session.merge(transaction)
@@ -104,11 +110,17 @@ class SimpleFIN_DB:
             self.session.rollback()
             raise
 
-
-    def get_balances(self) -> list[Balance]:
+    def get_balances(
+        self,
+        acct_id: Optional[str] = None,
+    ) -> list[Balance]:
         stmt = select(Balance).order_by(Balance.balance_date.desc())
-        results = self.session.scalars(stmt).all()
-        return results
+        bls = self.session.scalars(stmt).all()
+
+        if acct_id:
+            bls = [bl for bl in bls if bl.account_id == acct_id]
+
+        return bls
 
     def add_balance(self, balance: Balance) -> Balance:
         merged_balance = self.session.merge(balance)
