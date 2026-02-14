@@ -39,9 +39,9 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         logging.info(f"Email is not a payment: {email.subject}")
         return None
     # regex pattern to match the payee
-    if tx_type is TxType.INCOMING:
+    if tx_type == TxType.INCOMING:
         payee_regex = r"^(.*?) paid you"
-    elif tx_type is TxType.OUTGOING:
+    elif tx_type == TxType.OUTGOING:
         payee_regex = r"^You paid (.+?) \p{Sc}"
     search_result: regex.Match = regex.search(payee_regex, email.subject)
     # if no matches, can't proceed
@@ -61,9 +61,9 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
     try:
         tx_amount: float = float(search_result.groups()[0])
         # make incoming tx's + and outgoing ones -
-        if tx_type is TxType.INCOMING:
+        if tx_type == TxType.INCOMING:
             tx_amount = abs(tx_amount)
-        elif tx_type is TxType.OUTGOING:
+        elif tx_type == TxType.OUTGOING:
             tx_amount = -abs(tx_amount)
         # round to cents. Also scubs floating point errors.
         tx_amount = round(tx_amount, 2)
@@ -82,7 +82,7 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
 
     # -- PARSE PAYMENT METHOD --
     pymt_method: Optional[str] = None
-    if tx_type is TxType.OUTGOING:
+    if tx_type == TxType.OUTGOING:
         try:
             pymt_method = get_value_after_label(soup, "Payment Method", "h3")
         except Exception as ex:
