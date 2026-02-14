@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from enum import StrEnum, auto
 from typing import Optional
 
 import regex
@@ -7,6 +8,11 @@ from bs4 import BeautifulSoup, Tag
 from imap_tools.message import MailMessage
 
 from simplefin_archiver import Transaction
+
+
+class TxType(StrEnum):
+    INCOMING = auto()
+    OUTGOING = auto()
 
 
 def get_value_after_label(soup, label_text, tag_name="h2") -> str:
@@ -28,16 +34,18 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
     # -- PARSE PAYEE --
     if " paid you" in email.subject:
         logging.info("Email identified as an incoming transaction.")
-        payee_regex: str = r"^(.*?) paid you"
-        tx_amount: float = 1.0
+        tx_type: TxType = TxType.INCOMING
     elif email.subject.startswith("You paid "):
         logging.info("Email identified as an outgoing transaction.")
-        payee_regex: str = r"^You paid (.+?) \p{Sc}"
-        tx_amount: float = -1.0
+        tx_type: TxType = TxType.OUTGOING
     else:
         logging.info(f"Email is not a payment: {email.subject}")
         return None
     # regex pattern to match the payee
+    if tx_type is TxType.INCOMING:
+        payee_regex = r"^(.*?) paid you"
+    elif tx_type is TxType.OUTGOING:
+        payee_regex = r"^You paid (.+?) \p{Sc}"
     search_result: regex.Match = regex.search(payee_regex, email.subject)
     # if no matches, can't proceed
     if not search_result or len(search_result.groups()) != 1:
@@ -54,7 +62,13 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         raise Exception(f"Can't parse tx amount from subject: {email.subject} (no regex match)")
     # extract the amount from the regex string match
     try:
-        tx_amount = tx_amount * float(search_result.groups()[0])
+        tx_amount: float = float(search_result.groups()[0])
+        # make incoming tx's + and outgoing ones -
+        if tx_type is TxType.INCOMING:
+            tx_amount = abs(tx_amount)
+        elif tx_type is TxType.OUTGOING:
+            tx_amount = -abs(tx_amount)
+        # round to cents. Also scubs floating point errors.
         tx_amount = round(tx_amount, 2)
     except ValueError as ex:
         raise Exception(f"Could not parse transation amount from subject: {email.subject} ({ex})")
