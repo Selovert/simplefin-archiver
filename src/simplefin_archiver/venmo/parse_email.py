@@ -80,6 +80,14 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         raise Exception("Could not parse tx description: <p>See transaction</p> not found.")
     tx_desc: str = p_texts[i_after - 1]
 
+    # -- PARSE PAYMENT METHOD --
+    pymt_method: Optional[str] = None
+    if tx_type is TxType.OUTGOING:
+        try:
+            pymt_method = get_value_after_label(soup, "Payment Method", "h3")
+        except Exception as ex:
+            logging.error(f'Could not parse payment method for "{email.subject}": {ex}')
+
     # -- PARSE TRANSACTION ID --
     tx_id_text: str = get_value_after_label(soup, "Transaction ID", "h3")
     try:
@@ -95,6 +103,7 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         description=tx_desc,
         raw_json="Processed thru prefect",
         payee=tx_payee,
+        memo=pymt_method,
     )
     logging.info(f"Payment transaction parsed: {tx}")
     return tx
