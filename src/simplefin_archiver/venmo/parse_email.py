@@ -147,7 +147,7 @@ def parse_transfer_tx(email: MailMessage) -> Optional[Transaction]:
     return tx
 
 
-def email_to_tx(email: MailMessage) -> Transaction:
+def email_to_tx(email: MailMessage) -> Optional[Transaction]:
     logging.info(f"-- Processing venmo email: {email.subject}. --")
     payment_tx = parse_payment_tx(email)
     if payment_tx:
