@@ -28,9 +28,6 @@ def get_value_after_label(soup, label_text, tag_name="h2") -> str:
 
 
 def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
-    # init soup cursor
-    soup = BeautifulSoup(email.html, "html.parser")
-
     # -- PARSE PAYEE --
     if " paid you" in email.subject:
         logging.info("Email identified as an incoming transaction.")
@@ -72,6 +69,9 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         tx_amount = round(tx_amount, 2)
     except ValueError as ex:
         raise Exception(f"Could not parse transation amount from subject: {email.subject} ({ex})")
+
+    # init soup cursor
+    soup = BeautifulSoup(email.html, "html.parser")
 
     # -- PARSE DESCRIPTION --
     p_texts: list[str] = [t.text for t in soup.find_all("p")]
