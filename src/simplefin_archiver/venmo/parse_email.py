@@ -75,9 +75,12 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
 
     # -- PARSE DESCRIPTION --
     p_texts: list[str] = [t.text for t in soup.find_all("p")]
-    i_after: int = p_texts.index("See transaction")
-    if not i_after:
+    try:
+        i_after: int = p_texts.index("See transaction")
+    except ValueError:
         raise Exception("Could not parse tx description: <p>See transaction</p> not found.")
+    if i_after == 0:
+        raise Exception("Could not parse tx description: 'See transaction' is the first paragraph.")
     tx_desc: str = p_texts[i_after - 1]
 
     # -- PARSE PAYMENT METHOD --
