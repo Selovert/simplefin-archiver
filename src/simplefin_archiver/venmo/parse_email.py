@@ -110,12 +110,12 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
 
 
 def parse_transfer_tx(email: MailMessage) -> Optional[Transaction]:
-    # init soup cursor
-    soup = BeautifulSoup(email.html, "html.parser")
     # unhappy path
     if "transfer has been initiated" not in email.subject:
         logging.info(f"Email is not a transfer: {email.subject}")
         return None
+    # init soup cursor
+    soup = BeautifulSoup(email.html, "html.parser")
 
     # -- PARSE TRANSFER AMOUNT --
     tx_amt_text: str = get_value_after_label(soup, "Transfer Amount", "h2")
