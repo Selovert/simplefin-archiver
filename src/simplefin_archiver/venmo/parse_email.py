@@ -145,6 +145,7 @@ def parse_transfer_tx(email: MailMessage) -> Optional[Transaction]:
         description=f"Transfer to {tx_dest}",
         raw_json="Processed thru prefect",
         payee=tx_dest,
+        memo=tx_dest,
     )
     logging.info(f"Transfer transaction parsed: {tx}")
     return tx
