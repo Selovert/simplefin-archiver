@@ -34,36 +34,49 @@ def clean_tx_id(text: str) -> str:
     return text
 
 
+def get_payment_id(soup) -> str:
+    try:
+        return clean_tx_id(get_value_after_label(soup, "Transaction ID", "h3"))
+    except ValueError:
+        # settlement payouts have the ID in plain text, without headings
+        match = regex.search(r"Transaction ID\s+([0-9A-Za-z]+)", soup.get_text(" "))
+        if not match:
+            raise
+        return match.group(1)
+
+
 def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
+    # long subjects contain line breaks
+    subject: str = " ".join(email.subject.split())
     # -- PARSE PAYEE --
-    if " paid you" in email.subject:
+    if " paid you" in subject:
         logging.info("Email identified as an incoming transaction.")
         tx_type: TxType = TxType.INCOMING
-    elif email.subject.startswith("You paid "):
+    elif subject.startswith("You paid "):
         logging.info("Email identified as an outgoing transaction.")
         tx_type: TxType = TxType.OUTGOING
     else:
-        logging.info(f"Email is not a payment: {email.subject}")
+        logging.info(f"Email is not a payment: {subject}")
         return None
     # regex pattern to match the payee
     if tx_type == TxType.INCOMING:
         payee_regex = r"^(.*?) paid you"
     elif tx_type == TxType.OUTGOING:
         payee_regex = r"^You paid (.+?) \p{Sc}"
-    search_result: regex.Match = regex.search(payee_regex, email.subject)
+    search_result: regex.Match = regex.search(payee_regex, subject)
     # if no matches, can't proceed
     if not search_result or len(search_result.groups()) != 1:
-        raise Exception(f"Can't parse payee from subject: {email.subject} (no regex match)")
+        raise Exception(f"Can't parse payee from subject: {subject} (no regex match)")
     tx_payee: str = search_result.groups()[0]
 
     # -- PARSE AMOUNT --
     # take out commas from numbers like '1,000.00'
-    clean_subj: str = email.subject.replace(",", "")
+    clean_subj: str = subject.replace(",", "")
     # regex pattern to match the amount
     search_result: regex.Match = regex.search(r"\$(\d{1,5}\.\d\d)", clean_subj)
     # if no matches, can't proceed
     if not search_result or len(search_result.groups()) != 1:
-        raise Exception(f"Can't parse tx amount from subject: {email.subject} (no regex match)")
+        raise Exception(f"Can't parse tx amount from subject: {subject} (no regex match)")
     # extract the amount from the regex string match
     try:
         tx_amount: float = float(search_result.groups()[0])
@@ -75,7 +88,7 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         # round to cents. Also scubs floating point errors.
         tx_amount = round(tx_amount, 2)
     except ValueError as ex:
-        raise Exception(f"Could not parse transation amount from subject: {email.subject} ({ex})")
+        raise Exception(f"Could not parse transation amount from subject: {subject} ({ex})")
 
     # init soup cursor
     soup = BeautifulSoup(email.html, "html.parser")
@@ -96,11 +109,10 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
         try:
             pymt_method = get_value_after_label(soup, "Payment Method", "h3")
         except Exception as ex:
-            logging.error(f'Could not parse payment method for "{email.subject}": {ex}')
+            logging.error(f'Could not parse payment method for "{subject}": {ex}')
 
     # -- PARSE TRANSACTION ID --
-    tx_id_text: str = get_value_after_label(soup, "Transaction ID", "h3")
-    tx_id: str = clean_tx_id(tx_id_text)
+    tx_id: str = get_payment_id(soup)
 
     tx = Transaction(
         id=tx_id,
