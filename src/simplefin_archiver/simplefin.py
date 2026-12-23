@@ -160,14 +160,14 @@ class SimpleFIN:
 
             balance: float = 0.0
 
-        # available balance
+        # available balance (optional in the SimpleFIN protocol)
+        available_balance: float | None = None
         try:
             available_balance_raw: str | None = acct_raw.get("available-balance")
             if available_balance_raw is not None:
-                available_balance: float | None = float(available_balance_raw)
+                available_balance = float(available_balance_raw)
         except Exception as ex:
             logger.info(f"Could not get available balance for {acct_name}: {ex}.")
-            available_balance: float | None = None
 
         # generate a balance id
         balance_id: str = f"{acct_raw['id']}_{balance_date.strftime('%Y-%m-%d')}"

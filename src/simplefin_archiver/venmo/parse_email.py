@@ -27,6 +27,13 @@ def get_value_after_label(soup, label_text, tag_name="h2") -> str:
     return value_tag.text.strip()
 
 
+def clean_tx_id(text: str) -> str:
+    # Venmo IDs were all digits; newer ones also contain letters
+    if not regex.fullmatch(r"[0-9A-Za-z]+", text):
+        raise ValueError(f"Not a Venmo transaction ID: {text!r}")
+    return text
+
+
 def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
     # -- PARSE PAYEE --
     if " paid you" in email.subject:
@@ -93,13 +100,10 @@ def parse_payment_tx(email: MailMessage) -> Optional[Transaction]:
 
     # -- PARSE TRANSACTION ID --
     tx_id_text: str = get_value_after_label(soup, "Transaction ID", "h3")
-    try:
-        tx_id = int(tx_id_text)
-    except ValueError:
-        raise Exception(f"Could not parse transation ID from {tx_id_text}")
+    tx_id: str = clean_tx_id(tx_id_text)
 
     tx = Transaction(
-        id=f"{tx_id}",
+        id=tx_id,
         account_id=None,
         posted=datetime.combine(email.date, datetime.min.time()),
         amount=tx_amount,
@@ -129,16 +133,13 @@ def parse_transfer_tx(email: MailMessage) -> Optional[Transaction]:
 
     # -- PARSE TRANSFER ID --
     tx_id_text: str = get_value_after_label(soup, "Transfer transaction ID", "h2")
-    try:
-        tx_id = int(tx_id_text)
-    except ValueError:
-        raise Exception(f"Could not parse transfer ID from {tx_id_text}")
+    tx_id: str = clean_tx_id(tx_id_text)
 
     # -- PARSE TRANSFER DESTINATION --
     tx_dest: str = get_value_after_label(soup, "Destination", "h2")
 
     tx = Transaction(
-        id=f"{tx_id}",
+        id=tx_id,
         account_id=None,
         posted=datetime.combine(email.date, datetime.min.time()),
         amount=tx_amount,
