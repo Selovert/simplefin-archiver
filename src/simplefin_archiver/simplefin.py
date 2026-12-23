@@ -49,15 +49,25 @@ class SimpleFIN:
 
         self.logger = logger or logging.getLogger()
 
-    def query_accounts(self, days_history: int = 7) -> QueryResult:
-        start_date = datetime.now() - timedelta(days=days_history)
+    def query_accounts(
+        self, days_history: int = 7, end_date: datetime | None = None
+    ) -> QueryResult:
+        """
+        Query the days_history days before end_date (default: now).
+        SimpleFIN recommends at most 45 days per request. Balances are always
+        the current ones, whatever the end_date.
+        """
+        start_date = (end_date or datetime.now()) - timedelta(days=days_history)
+        params = {"start-date": f"{int(start_date.timestamp())}"}
+        if end_date:
+            params["end-date"] = f"{int(end_date.timestamp())}"
         self.logger.info(f"start_date is {start_date.isoformat(timespec='hours')}")
 
         self.logger.info(f"Initiating request to {self.__API_URL}/accounts...")
         resp = requests.get(
             url=f"{self.__API_URL}/accounts",
             auth=(self.__api_user, self.__api_passwd),
-            params={"start-date": f"{int(start_date.timestamp())}"},
+            params=params,
             timeout=self._timeout,
         )
         if resp.status_code != 200:
