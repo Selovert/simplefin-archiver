@@ -38,7 +38,7 @@ def get_payment_id(soup) -> str:
     try:
         return clean_tx_id(get_value_after_label(soup, "Transaction ID", "h3"))
     except ValueError:
-        # settlement payouts have the ID in plain text, without headings
+        # some emails have the ID in plain text, without a heading
         match = regex.search(r"Transaction ID\s+([0-9A-Za-z]+)", soup.get_text(" "))
         if not match:
             raise
